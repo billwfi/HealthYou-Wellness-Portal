@@ -44,6 +44,8 @@ This is the wellness portal for the City of Colorado Springs. It is being rebuil
    npm run make-admin -- you@example.com
    ```
 
+   Accounts with a verified `@myhealthyou.com` email (such as Microsoft SSO sign-ins) get admin access automatically, at sign-up or on their next sign-in. Email/password sign-ups aren't verified, so they still need `make-admin`.
+
 ## Scripts
 
 | Script | Purpose |
