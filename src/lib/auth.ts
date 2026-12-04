@@ -4,7 +4,10 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
 import { db } from "@/db";
 
-const microsoftConfigured = Boolean(process.env.MICROSOFT_CLIENT_ID && process.env.MICROSOFT_CLIENT_SECRET);
+// Needs all three: the tenant ID limits sign-in to one organization (never "common", which admits any Microsoft account).
+const microsoftConfigured = Boolean(
+  process.env.MICROSOFT_CLIENT_ID && process.env.MICROSOFT_CLIENT_SECRET && process.env.MICROSOFT_TENANT_ID,
+);
 
 /** Staff domain: verified accounts here get the admin role automatically. */
 const ADMIN_EMAIL_DOMAIN = "@myhealthyou.com";
@@ -25,13 +28,13 @@ export const auth = betterAuth({
     enabled: true,
     minPasswordLength: 10,
   },
-  // City SSO: set MICROSOFT_* env vars to enable "Sign in with Microsoft".
+  // Staff SSO: set the MICROSOFT_* env vars to enable "Sign in with Microsoft".
   socialProviders: microsoftConfigured
     ? {
         microsoft: {
           clientId: process.env.MICROSOFT_CLIENT_ID!,
           clientSecret: process.env.MICROSOFT_CLIENT_SECRET!,
-          tenantId: process.env.MICROSOFT_TENANT_ID ?? "common",
+          tenantId: process.env.MICROSOFT_TENANT_ID!,
         },
       }
     : undefined,

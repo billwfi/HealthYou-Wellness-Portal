@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
 import { isMicrosoftSsoEnabled } from "@/lib/auth";
 import { MicrosoftButton } from "@/components/auth/microsoft-button";
 import { SignUpForm } from "./sign-up-form";
 
 export const metadata: Metadata = { title: "Create account" };
 
-export default function SignUpPage() {
+export default async function SignUpPage() {
+  await connection(); // render per request: the Microsoft button depends on runtime env vars
   return (
     <>
       <h1 className="text-2xl font-extrabold tracking-tight text-ink">Join Reach Your Peak</h1>
