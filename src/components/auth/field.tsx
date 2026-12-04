@@ -35,3 +35,8 @@ export function FormError({ message }: { message: string | null }) {
 export function safeNext(next: string | undefined | null) {
   return next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
 }
+
+/** Where emailed confirmation links land: sign-in shows link errors; a signed-in member goes home. */
+export const VERIFY_CALLBACK = "/sign-in?verified=1";
+
+export const successNoticeClass = "mb-4 rounded-xl bg-success-soft px-3.5 py-2.5 text-sm font-medium text-success";

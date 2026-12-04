@@ -44,7 +44,9 @@ This is the wellness portal for the City of Colorado Springs. It is being rebuil
    npm run make-admin -- you@example.com
    ```
 
-   Accounts with a verified `@myhealthyou.com` email (such as Microsoft SSO sign-ins) get admin access automatically, at sign-up or on their next sign-in. Email/password sign-ups aren't verified, so they still need `make-admin`.
+   Accounts with a verified `@myhealthyou.com` email get admin access automatically, at sign-up or on their next sign-in. Microsoft SSO accounts are verified by Microsoft; password accounts verify by clicking the link we email them (sign-in requires it), or by resetting their password.
+
+   Locally without `ACS_CONNECTION_STRING`, confirmation and reset emails print to the dev server console instead of being sent.
 
 ## Scripts
 
