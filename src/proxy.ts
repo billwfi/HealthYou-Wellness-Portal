@@ -1,7 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getSessionCookie } from "better-auth/cookies";
 
-const PUBLIC_PATHS = ["/sign-in", "/sign-up"];
+/** Signed-in members are sent home from these. */
+const SIGNED_OUT_ONLY = ["/sign-in", "/sign-up"];
+/** Open to everyone, signed in or not (a reset link must work either way). */
+const PUBLIC_PATHS = [...SIGNED_OUT_ONLY, "/forgot-password", "/reset-password"];
+
+const matches = (pathname: string, paths: string[]) => paths.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
 /**
  * Optimistic auth gate: redirects visitors without a session cookie.
@@ -10,14 +15,14 @@ const PUBLIC_PATHS = ["/sign-in", "/sign-up"];
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const hasSession = Boolean(getSessionCookie(request));
-  const isPublic = PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  const isPublic = matches(pathname, PUBLIC_PATHS);
 
   if (!hasSession && !isPublic) {
     const url = new URL("/sign-in", request.url);
     if (pathname !== "/") url.searchParams.set("next", pathname + request.nextUrl.search);
     return NextResponse.redirect(url);
   }
-  if (hasSession && isPublic) {
+  if (hasSession && matches(pathname, SIGNED_OUT_ONLY)) {
     return NextResponse.redirect(new URL("/", request.url));
   }
   return NextResponse.next();

@@ -4,13 +4,15 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { authClient } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
-import { Field, FormError } from "@/components/auth/field";
+import { Notice } from "@/components/ui/notice";
+import { Field, FormError, VERIFY_CALLBACK, successNoticeClass } from "@/components/auth/field";
 
 export function SignUpForm() {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [invalid, setInvalid] = useState<string | null>(null);
+  const [sentTo, setSentTo] = useState<string | null>(null);
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -39,21 +41,36 @@ export function SignUpForm() {
     setInvalid(null);
     setPending(true);
     setError(null);
-    const { error } = await authClient.signUp.email({
+    const { data, error } = await authClient.signUp.email({
       email,
       password,
       name: `${firstName} ${lastName}`.trim(),
       firstName,
       lastName,
+      callbackURL: VERIFY_CALLBACK,
     });
     if (error) {
       setError(error.message ?? "We couldn't create your account. Please try again.");
       setPending(false);
       return;
     }
+    // No session yet: they confirm their email first (the link signs them in).
+    if (!data?.token) {
+      setSentTo(email);
+      return;
+    }
     // Phase 1 adds /onboarding (interests + path goals) here.
     router.replace("/");
     router.refresh();
+  }
+
+  if (sentTo) {
+    return (
+      <Notice className={successNoticeClass}>
+        Almost there! We sent a link to {sentTo}. Open it to confirm your email and you&apos;ll be signed in. Check
+        your junk folder if it isn&apos;t there in a few minutes.
+      </Notice>
+    );
   }
 
   return (

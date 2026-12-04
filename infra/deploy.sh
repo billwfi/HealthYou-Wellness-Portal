@@ -99,6 +99,7 @@ params=(
   vapidPublicKey="${PROD_VAPID_PUBLIC_KEY:-}" vapidPrivateKey="${PROD_VAPID_PRIVATE_KEY:-}"
   terraDevId="${TERRA_DEV_ID:-}" terraApiKey="${TERRA_API_KEY:-}" terraWebhookSecret="${TERRA_WEBHOOK_SECRET:-}"
   microsoftClientId="${MICROSOFT_CLIENT_ID:-}" microsoftClientSecret="${MICROSOFT_CLIENT_SECRET:-}" microsoftTenantId="${MICROSOFT_TENANT_ID:-}"
+  acsConnectionString="${ACS_CONNECTION_STRING:-}" emailFrom="${EMAIL_FROM:-}"
 )
 
 echo "▶ Resource group $RG ($LOCATION)"

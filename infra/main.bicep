@@ -67,6 +67,13 @@ param microsoftClientSecret string = ''
 @description('Microsoft Entra tenant ID: limits SSO to this organization.')
 param microsoftTenantId string = ''
 
+@secure()
+@description('Azure Communication Services connection string for email, stored in Key Vault. Empty turns off email (and so email verification).')
+param acsConnectionString string = ''
+
+@description('Sender address on a verified ACS email domain, e.g. notify@notify.myhealthyou.com')
+param emailFrom string = ''
+
 @description('When the evening reminders run (cron, UTC). 01:00 UTC is 6 pm MST / 7 pm MDT.')
 param reminderCron string = '0 1 * * *'
 
@@ -187,6 +194,14 @@ resource microsoftSecret 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = if (ss
   properties: { value: microsoftClientSecret }
 }
 
+var emailEnabled = !empty(acsConnectionString) && !empty(emailFrom)
+
+resource acsSecret 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = if (emailEnabled) {
+  parent: kv
+  name: 'acs-connection-string'
+  properties: { value: acsConnectionString }
+}
+
 // ── Network: fixed outbound IP via NAT gateway ─────────────────────────────────
 // All outbound traffic from the apps leaves through one static public IP, so the
 // SQL Server firewall can allow exactly that address.
@@ -268,7 +283,15 @@ var secrets = concat([
   { name: 'terra-webhook-secret', keyVaultUrl: terraWebhookKvSecret!.properties.secretUri, identity: identity.id }
 ] : [], ssoEnabled ? [
   { name: 'microsoft-client-secret', keyVaultUrl: microsoftSecret!.properties.secretUri, identity: identity.id }
+] : [], emailEnabled ? [
+  { name: 'acs-connection-string', keyVaultUrl: acsSecret!.properties.secretUri, identity: identity.id }
 ] : [])
+
+// Email (verification and password reset links), web app only.
+var emailEnv = emailEnabled ? [
+  { name: 'ACS_CONNECTION_STRING', secretRef: 'acs-connection-string' }
+  { name: 'EMAIL_FROM', value: emailFrom }
+] : []
 
 // Staff SSO via Microsoft Entra ID (web app only), limited to one tenant.
 var ssoEnv = ssoEnabled ? [
@@ -332,7 +355,7 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = if (deployApp) {
           name: 'web'
           image: '${acr.properties.loginServer}/${webImage}'
           resources: { cpu: json('0.5'), memory: '1Gi' }
-          env: concat(dbEnv, pushEnv, terraEnv, ssoEnv, [
+          env: concat(dbEnv, pushEnv, terraEnv, ssoEnv, emailEnv, [
             { name: 'BETTER_AUTH_SECRET', secretRef: 'better-auth-secret' }
             { name: 'BETTER_AUTH_URL', value: appUrl }
           ])

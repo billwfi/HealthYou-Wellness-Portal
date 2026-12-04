@@ -3,6 +3,7 @@ import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
 import { db } from "@/db";
+import { actionEmail, isEmailConfigured, sendEmail } from "./email";
 
 // Needs all three: the tenant ID limits sign-in to one organization (never "common", which admits any Microsoft account).
 const microsoftConfigured = Boolean(
@@ -13,12 +14,24 @@ const microsoftConfigured = Boolean(
 const ADMIN_EMAIL_DOMAIN = "@myhealthyou.com";
 
 /**
- * Only verified emails count: email/password sign-up does not verify addresses,
- * so anyone could otherwise register an @myhealthyou.com address and become admin.
- * Microsoft SSO sets emailVerified from the identity provider's claims.
+ * Only verified emails count, so nobody can register an @myhealthyou.com address
+ * they don't own and become admin. Password accounts verify through an emailed
+ * link (or a password reset); Microsoft SSO sets emailVerified from Entra's claims.
  */
 function isStaffAdmin(user: { email?: string | null; emailVerified?: boolean | null }) {
   return Boolean(user.emailVerified && user.email?.trim().toLowerCase().endsWith(ADMIN_EMAIL_DOMAIN));
+}
+
+/**
+ * Password accounts must verify their email before they can sign in. Production
+ * without email settings would lock every password member out, so there the
+ * requirement is off (and the app logs that email isn't configured).
+ */
+const requireEmailVerification = isEmailConfigured || process.env.NODE_ENV !== "production";
+
+/** Send without awaiting, so response times don't reveal whether an account exists. */
+function sendInBackground(email: Parameters<typeof sendEmail>[0]) {
+  sendEmail(email).catch((e) => console.error(`[email] Failed to send "${email.subject}":`, e));
 }
 
 export const auth = betterAuth({
@@ -27,6 +40,45 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 10,
+    requireEmailVerification,
+    resetPasswordTokenExpiresIn: 60 * 60, // 1 hour
+    revokeSessionsOnPasswordReset: true,
+    sendResetPassword: async ({ user, url }) => {
+      sendInBackground({
+        to: user.email,
+        subject: "Reset your Reach Your Peak password",
+        ...actionEmail({
+          name: (user as { firstName?: string | null }).firstName ?? user.name,
+          intro: "We got a request to reset your password. The link works for one hour.",
+          action: "Choose a new password",
+          url,
+          outro: "If you didn't ask for this, you can ignore this email; your password won't change.",
+        }),
+      });
+    },
+    // The reset link reached their inbox, which proves they own the address.
+    onPasswordReset: async ({ user }) => {
+      if (!user.emailVerified) await db.user.update({ where: { id: user.id }, data: { emailVerified: true } });
+    },
+  },
+  emailVerification: {
+    sendOnSignUp: true,
+    sendOnSignIn: true, // existing unverified members get a fresh link when they try to sign in
+    autoSignInAfterVerification: true,
+    expiresIn: 24 * 60 * 60, // 24 hours
+    sendVerificationEmail: async ({ user, url }) => {
+      sendInBackground({
+        to: user.email,
+        subject: "Confirm your email for Reach Your Peak",
+        ...actionEmail({
+          name: (user as { firstName?: string | null }).firstName ?? user.name,
+          intro: "Please confirm this is your email address so you can sign in. The link works for 24 hours.",
+          action: "Confirm my email",
+          url,
+          outro: "If you didn't create a Reach Your Peak account, you can ignore this email.",
+        }),
+      });
+    },
   },
   // Staff SSO: set the MICROSOFT_* env vars to enable "Sign in with Microsoft".
   socialProviders: microsoftConfigured
