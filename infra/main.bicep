@@ -57,6 +57,16 @@ param terraApiKey string = ''
 @description('Terra webhook signing secret, stored in Key Vault.')
 param terraWebhookSecret string = ''
 
+@description('Microsoft Entra app (client) ID for staff SSO; empty hides "Sign in with Microsoft".')
+param microsoftClientId string = ''
+
+@secure()
+@description('Microsoft Entra client secret, stored in Key Vault.')
+param microsoftClientSecret string = ''
+
+@description('Microsoft Entra tenant ID: limits SSO to this organization.')
+param microsoftTenantId string = ''
+
 @description('When the evening reminders run (cron, UTC). 01:00 UTC is 6 pm MST / 7 pm MDT.')
 param reminderCron string = '0 1 * * *'
 
@@ -169,6 +179,14 @@ resource terraWebhookKvSecret 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = i
   properties: { value: terraWebhookSecret }
 }
 
+var ssoEnabled = !empty(microsoftClientId) && !empty(microsoftClientSecret) && !empty(microsoftTenantId)
+
+resource microsoftSecret 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = if (ssoEnabled) {
+  parent: kv
+  name: 'microsoft-client-secret'
+  properties: { value: microsoftClientSecret }
+}
+
 // ── Network: fixed outbound IP via NAT gateway ─────────────────────────────────
 // All outbound traffic from the apps leaves through one static public IP, so the
 // SQL Server firewall can allow exactly that address.
@@ -248,7 +266,16 @@ var secrets = concat([
 ] : [], terraEnabled ? [
   { name: 'terra-api-key', keyVaultUrl: terraKeySecret!.properties.secretUri, identity: identity.id }
   { name: 'terra-webhook-secret', keyVaultUrl: terraWebhookKvSecret!.properties.secretUri, identity: identity.id }
+] : [], ssoEnabled ? [
+  { name: 'microsoft-client-secret', keyVaultUrl: microsoftSecret!.properties.secretUri, identity: identity.id }
 ] : [])
+
+// Staff SSO via Microsoft Entra ID (web app only), limited to one tenant.
+var ssoEnv = ssoEnabled ? [
+  { name: 'MICROSOFT_CLIENT_ID', value: microsoftClientId }
+  { name: 'MICROSOFT_CLIENT_SECRET', secretRef: 'microsoft-client-secret' }
+  { name: 'MICROSOFT_TENANT_ID', value: microsoftTenantId }
+] : []
 
 // Terra device connections (web app only). Without them the app runs a labeled demo.
 var terraEnv = terraEnabled ? [
@@ -305,7 +332,7 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = if (deployApp) {
           name: 'web'
           image: '${acr.properties.loginServer}/${webImage}'
           resources: { cpu: json('0.5'), memory: '1Gi' }
-          env: concat(dbEnv, pushEnv, terraEnv, [
+          env: concat(dbEnv, pushEnv, terraEnv, ssoEnv, [
             { name: 'BETTER_AUTH_SECRET', secretRef: 'better-auth-secret' }
             { name: 'BETTER_AUTH_URL', value: appUrl }
           ])

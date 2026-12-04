@@ -98,6 +98,7 @@ params=(
   betterAuthSecret="$PROD_BETTER_AUTH_SECRET"
   vapidPublicKey="${PROD_VAPID_PUBLIC_KEY:-}" vapidPrivateKey="${PROD_VAPID_PRIVATE_KEY:-}"
   terraDevId="${TERRA_DEV_ID:-}" terraApiKey="${TERRA_API_KEY:-}" terraWebhookSecret="${TERRA_WEBHOOK_SECRET:-}"
+  microsoftClientId="${MICROSOFT_CLIENT_ID:-}" microsoftClientSecret="${MICROSOFT_CLIENT_SECRET:-}" microsoftTenantId="${MICROSOFT_TENANT_ID:-}"
 )
 
 echo "▶ Resource group $RG ($LOCATION)"

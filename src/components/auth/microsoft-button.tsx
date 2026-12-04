@@ -25,7 +25,7 @@ export function MicrosoftButton({ next }: { next: string }) {
           <path fill="#7fba00" d="M11 1h9v9h-9z" />
           <path fill="#ffb900" d="M11 11h9v9h-9z" />
         </svg>
-        City employees: sign in with Microsoft
+        HealthYou staff: sign in with Microsoft
       </Button>
       <div className="my-6 flex items-center gap-3 text-xs font-semibold uppercase tracking-wider text-ink-subtle">
         <span className="h-px flex-1 bg-border" /> or <span className="h-px flex-1 bg-border" />
